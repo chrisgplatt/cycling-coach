@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { getAuthed, unauthorized, badRequest, notFound, serverError, readJson } from '@/lib/gear/route-helpers'
-import { CATEGORY_VALUES, cleanName, isDateStr, parseTriggerInput, todayStr } from '@/lib/gear/validate'
+import { CATEGORY_VALUES, cleanName, isInstantStr, parseTriggerInput, toInstant, INSTANT_MSG } from '@/lib/gear/validate'
 
 export async function POST(req: Request) {
   const auth = await getAuthed()
@@ -12,7 +12,7 @@ export async function POST(req: Request) {
   const name = cleanName(body.name)
   if (!name) return badRequest('name must be 1–60 characters')
   if (!CATEGORY_VALUES.includes(body.category as string)) return badRequest('invalid category')
-  if (body.installed_at !== undefined && !isDateStr(body.installed_at)) return badRequest('installed_at must be YYYY-MM-DD')
+  if (body.installed_at !== undefined && !isInstantStr(body.installed_at)) return badRequest(`installed_at ${INSTANT_MSG}`)
   if (typeof body.bike_id !== 'string') return badRequest('bike_id required')
 
   const rawTriggers = body.triggers === undefined ? [] : body.triggers
@@ -32,7 +32,7 @@ export async function POST(req: Request) {
       bike_id: bike.id,
       name,
       category: body.category,
-      installed_at: (body.installed_at as string | undefined) ?? todayStr(),
+      installed_at: body.installed_at ? toInstant(body.installed_at as string) : new Date().toISOString(),
       retired_at: null,
     })
     .select()

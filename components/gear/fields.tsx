@@ -22,4 +22,14 @@ export function Field({ label, children }: { label: string; children: React.Reac
 /** Local calendar date as YYYY-MM-DD, for date-input defaults. */
 export const localToday = () => new Date().toLocaleDateString('en-CA')
 
+/** The device's current local date and time as YYYY-MM-DDTHH:mm — a datetime-local default/max. */
+export function localNow(): string {
+  const d = new Date()
+  const p = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`
+}
+
+/** A datetime-local value (wall-clock time on this device) -> the real instant, as ISO UTC. */
+export const localInputToInstant = (v: string) => new Date(v).toISOString()
+
 export const errMsg = (e: unknown, fallback = 'Something went wrong') => (e instanceof Error ? e.message : fallback)

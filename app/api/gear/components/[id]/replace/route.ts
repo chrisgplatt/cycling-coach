@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { getAuthed, unauthorized, badRequest, notFound, serverError, readJson } from '@/lib/gear/route-helpers'
-import { cleanName, isDateStr, todayStr } from '@/lib/gear/validate'
+import { cleanName, isInstantStr, toInstant, INSTANT_MSG } from '@/lib/gear/validate'
 import type { BikeComponent, ComponentTrigger } from '@/types'
 
 type Ctx = { params: Promise<{ id: string }> }
@@ -25,9 +25,9 @@ export async function POST(req: Request, { params }: Ctx) {
     if (!n) return badRequest('name must be 1–60 characters')
     name = n
   }
-  if (body.installed_at !== undefined && !isDateStr(body.installed_at)) return badRequest('installed_at must be YYYY-MM-DD')
-  const date = (body.installed_at as string | undefined) ?? todayStr()
-  if (date < old.installed_at) return badRequest('Replacement date is before the old component was installed')
+  if (body.installed_at !== undefined && !isInstantStr(body.installed_at)) return badRequest(`installed_at ${INSTANT_MSG}`)
+  const date = body.installed_at ? toInstant(body.installed_at as string) : new Date().toISOString()
+  if (Date.parse(date) < Date.parse(old.installed_at)) return badRequest('Replacement date is before the old component was installed')
 
   const { data: oldTriggers } = await supabase
     .from('component_triggers').select('*').eq('component_id', old.id).eq('user_id', user.id)

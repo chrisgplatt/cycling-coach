@@ -88,17 +88,17 @@ describe('/settings/gear', () => {
     expect(screen.getByText('Lifetime limit')).toBeInTheDocument()
   })
 
-  it('offers Mark done only for recurring triggers and posts the chosen date', async () => {
+  it('offers Mark done only for recurring triggers and posts the chosen date and time as a real instant', async () => {
     const calls = mockApi([bike()])
     render(<GearPage />)
     fireEvent.click(await screen.findByRole('button', { name: /Tarmac/ }))
     expect(screen.getAllByRole('button', { name: 'Mark done' })).toHaveLength(1)
     fireEvent.click(screen.getByRole('button', { name: 'Mark done' }))
     const dialog = screen.getByRole('dialog')
-    fireEvent.change(within(dialog).getByLabelText('Date'), { target: { value: '2026-03-10' } })
+    fireEvent.change(within(dialog).getByLabelText('Done at'), { target: { value: '2026-03-10T18:45' } })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm' }))
     await waitFor(() => expect(find(calls, 'POST', '/api/gear/triggers/t1/done')).toBeTruthy())
-    expect(find(calls, 'POST', '/api/gear/triggers/t1/done')!.body).toEqual({ date: '2026-03-10' })
+    expect(find(calls, 'POST', '/api/gear/triggers/t1/done')!.body).toEqual({ date: new Date('2026-03-10T18:45').toISOString() })
   })
 
   it('replaces a component', async () => {
@@ -107,10 +107,10 @@ describe('/settings/gear', () => {
     fireEvent.click(await screen.findByRole('button', { name: /Tarmac/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Replace' }))
     const dialog = screen.getByRole('dialog')
-    fireEvent.change(within(dialog).getByLabelText('Fitted on'), { target: { value: '2026-05-01' } })
+    fireEvent.change(within(dialog).getByLabelText('Fitted at'), { target: { value: '2026-05-01T17:30' } })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Replace component' }))
     await waitFor(() => expect(find(calls, 'POST', '/api/gear/components/c1/replace')).toBeTruthy())
-    expect(find(calls, 'POST', '/api/gear/components/c1/replace')!.body).toEqual({ name: 'KMC chain', installed_at: '2026-05-01' })
+    expect(find(calls, 'POST', '/api/gear/components/c1/replace')!.body).toEqual({ name: 'KMC chain', installed_at: new Date('2026-05-01T17:30').toISOString() })
   })
 
   it('adds a chain with the preset triggers', async () => {

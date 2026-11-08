@@ -12,7 +12,7 @@ const trig = (o = {}) => ({
   id: 't1', user_id: 'u', component_id: 'c1', label: 'Re-wax', kind: 'recurring', metric: 'km',
   interval_value: 100, last_done_at: null, heads_up_notified_at: null, due_notified_at: null, ...o,
 })
-const ride = (km: number) => [{ date: '2026-02-01', bike_id: 'b1', distance_m: km * 1000, minutes: 60 }]
+const ride = (km: number) => [{ at: Date.parse('2026-02-01T08:00:00Z'), bike_id: 'b1', distance_m: km * 1000, minutes: 60 }]
 
 function setup(opts: { km: number; trigger?: object; subs?: unknown[]; components?: unknown[] }) {
   mockLoad.mockResolvedValue({

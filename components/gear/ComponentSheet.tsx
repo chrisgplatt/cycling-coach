@@ -2,13 +2,13 @@
 import { useState } from 'react'
 import type { ComponentCategory } from '@/types'
 import GearSheet from '@/components/gear/GearSheet'
-import { Field, fieldClass, dateClass, primaryBtn, errMsg, localToday } from '@/components/gear/fields'
+import { Field, fieldClass, dateClass, primaryBtn, errMsg, localNow, localInputToInstant } from '@/components/gear/fields'
 import { COMPONENT_CATEGORIES, triggerPresetsFor, type TriggerPreset } from '@/lib/gear/presets'
 
 export interface ComponentPayload {
   name: string
   category: ComponentCategory
-  installed_at?: string
+  installed_at: string
   triggers: TriggerPreset[]
 }
 
@@ -22,10 +22,9 @@ interface Props {
 }
 
 export default function ComponentSheet({ onSave, onClose }: Props) {
-  const today = localToday()
   const [name, setName] = useState('')
   const [category, setCategory] = useState<ComponentCategory>('chain')
-  const [installed, setInstalled] = useState(today)
+  const [installed, setInstalled] = useState(localNow)
   const [rows, setRows] = useState<PresetRow[]>(() => rowsFor('chain'))
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -40,8 +39,7 @@ export default function ComponentSheet({ onSave, onClose }: Props) {
       await onSave({
         name: name.trim(),
         category,
-        // Only send a date the user actually chose; otherwise the server uses its own "today".
-        ...(installed !== today ? { installed_at: installed } : {}),
+        installed_at: localInputToInstant(installed),
         triggers: enabled.map(({ label, kind, metric, interval }) => ({ label, kind, metric, interval_value: Number(interval) })),
       })
       onClose()
@@ -63,8 +61,8 @@ export default function ComponentSheet({ onSave, onClose }: Props) {
           {COMPONENT_CATEGORIES.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
         </select>
       </Field>
-      <Field label="Fitted on">
-        <input type="date" value={installed} onChange={e => setInstalled(e.target.value)} className={dateClass} />
+      <Field label="Fitted at">
+        <input type="datetime-local" value={installed} max={localNow()} onChange={e => setInstalled(e.target.value)} className={dateClass} />
       </Field>
 
       {rows.length > 0 && (

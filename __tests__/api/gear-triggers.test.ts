@@ -18,7 +18,7 @@ const trig = (o = {}) => ({
   id: 't1', user_id: 'u1', component_id: 'c1', label: 'Re-wax', kind: 'recurring', metric: 'km', interval_value: 300,
   last_done_at: '2026-02-01', heads_up_notified_at: 'x', due_notified_at: 'y', ...o,
 })
-const tomorrow = () => new Date(Date.now() + 86_400_000).toISOString().split('T')[0]
+const tomorrow = () => new Date(Date.now() + 86_400_000).toISOString()
 
 describe('POST /api/gear/triggers', () => {
   it('creates a trigger on the user’s active component', async () => {
@@ -69,14 +69,28 @@ describe('POST /api/gear/triggers/[id]/done', () => {
   it('sets last_done_at (back-datable) and clears both notified timestamps', async () => {
     const db = makeDb({ bike_components: [comp()], component_triggers: [trig()] })
     use(db)
-    expect((await DONE(req({ date: '2026-03-10' }), ctx('t1'))).status).toBe(200)
-    expect(db.tables.component_triggers[0]).toMatchObject({ last_done_at: '2026-03-10', heads_up_notified_at: null, due_notified_at: null })
+    expect((await DONE(req({ date: '2026-03-10T18:45:00Z' }), ctx('t1'))).status).toBe(200)
+    expect(db.tables.component_triggers[0]).toMatchObject({ last_done_at: '2026-03-10T18:45:00.000Z', heads_up_notified_at: null, due_notified_at: null })
   })
-  it('defaults to today', async () => {
+  it('defaults to the current moment, not just today\'s date', async () => {
     const db = makeDb({ bike_components: [comp()], component_triggers: [trig()] })
     use(db)
+    const before = Date.now()
     await DONE(req({}), ctx('t1'))
-    expect(db.tables.component_triggers[0].last_done_at).toBe(new Date().toISOString().split('T')[0])
+    const stored = Date.parse(db.tables.component_triggers[0].last_done_at as string)
+    expect(stored).toBeGreaterThanOrEqual(before)
+    expect(stored).toBeLessThanOrEqual(Date.now())
+  })
+  it('stores the exact time it was marked done so earlier rides that day are excluded', async () => {
+    const db = makeDb({ bike_components: [comp()], component_triggers: [trig()] })
+    use(db)
+    await DONE(req({ date: '2026-11-08T18:00:00Z' }), ctx('t1'))
+    expect(db.tables.component_triggers[0].last_done_at).toBe('2026-11-08T18:00:00.000Z')
+  })
+  it('rejects a bare date', async () => {
+    const db = makeDb({ bike_components: [comp()], component_triggers: [trig()] })
+    use(db)
+    expect((await DONE(req({ date: '2026-03-10' }), ctx('t1'))).status).toBe(400)
   })
   it('rejects lifetime triggers and future dates', async () => {
     const db = makeDb({ component_triggers: [trig({ id: 'life', kind: 'lifetime' }), trig()] })

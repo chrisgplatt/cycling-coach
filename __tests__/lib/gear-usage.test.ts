@@ -1,11 +1,12 @@
 import { bikeTotals, componentUsage, triggerProgress, type UsageRide } from '@/lib/gear/usage'
 import type { BikeComponent, ComponentTrigger } from '@/types'
 
+const at = (iso: string) => Date.parse(iso)
 const rides: UsageRide[] = [
-  { date: '2026-09-01', bike_id: 'b1', distance_m: 50_000, minutes: 120 },
-  { date: '2026-09-10', bike_id: 'b1', distance_m: 100_000, minutes: 240 },
-  { date: '2026-09-20', bike_id: 'b1', distance_m: null, minutes: 60 },
-  { date: '2026-09-15', bike_id: 'b2', distance_m: 30_000, minutes: 60 },
+  { at: at('2026-09-01T08:00:00Z'), bike_id: 'b1', distance_m: 50_000, minutes: 120 },
+  { at: at('2026-09-10T08:00:00Z'), bike_id: 'b1', distance_m: 100_000, minutes: 240 },
+  { at: at('2026-09-20T08:00:00Z'), bike_id: 'b1', distance_m: null, minutes: 60 },
+  { at: at('2026-09-15T08:00:00Z'), bike_id: 'b2', distance_m: 30_000, minutes: 60 },
 ]
 const comp = (o: Partial<BikeComponent> = {}): BikeComponent => ({
   id: 'c1', user_id: 'u', bike_id: 'b1', name: 'Chain', category: 'chain',
@@ -28,6 +29,34 @@ describe('componentUsage', () => {
   })
   it('stops counting after retired_at', () => {
     expect(componentUsage(comp({ retired_at: '2026-09-12' }), rides)).toEqual({ km: 100, hours: 4 })
+  })
+})
+
+describe('period boundaries use the real time, not just the date', () => {
+  const day = [
+    { at: at('2026-11-08T07:30:00Z'), bike_id: 'b1', distance_m: 60_000, minutes: 120 }, // morning ride
+    { at: at('2026-11-08T19:00:00Z'), bike_id: 'b1', distance_m: 20_000, minutes: 40 },  // evening ride
+  ]
+  it('a reminder marked done in the evening excludes that morning\'s ride', () => {
+    const p = triggerProgress(trig({ last_done_at: '2026-11-08T18:00:00Z' }), comp({ installed_at: '2026-09-05T00:00:00Z' }), day)
+    expect(p.used).toBe(20)
+  })
+  it('a ride after the done time still counts', () => {
+    const p = triggerProgress(trig({ last_done_at: '2026-11-08T07:00:00Z' }), comp({ installed_at: '2026-09-05T00:00:00Z' }), day)
+    expect(p.used).toBe(80)
+  })
+  it('a replacement fitted in the evening starts at zero and the old component keeps the morning ride', () => {
+    const boundary = '2026-11-08T18:00:00Z'
+    const old = comp({ installed_at: '2026-09-05T00:00:00Z', retired_at: boundary })
+    const fresh = comp({ id: 'c2', installed_at: boundary })
+    expect(componentUsage(old, day).km).toBe(60)
+    expect(componentUsage(fresh, day).km).toBe(20)
+  })
+  it('a ride exactly at the boundary belongs to the new period only', () => {
+    const edge = [{ at: at('2026-11-08T18:00:00Z'), bike_id: 'b1', distance_m: 10_000, minutes: 30 }]
+    const boundary = '2026-11-08T18:00:00Z'
+    expect(componentUsage(comp({ installed_at: '2026-09-05T00:00:00Z', retired_at: boundary }), edge).km).toBe(0)
+    expect(componentUsage(comp({ installed_at: boundary }), edge).km).toBe(10)
   })
 })
 

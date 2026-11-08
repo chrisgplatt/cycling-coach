@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { getAuthed, unauthorized, badRequest, notFound, serverError, readJson } from '@/lib/gear/route-helpers'
-import { CATEGORY_VALUES, cleanName, isDateStr } from '@/lib/gear/validate'
+import { CATEGORY_VALUES, cleanName, isInstantStr, toInstant, INSTANT_MSG } from '@/lib/gear/validate'
 
 type Ctx = { params: Promise<{ id: string }> }
 
@@ -27,8 +27,8 @@ export async function PATCH(req: Request, { params }: Ctx) {
     patch.category = body.category
   }
   if ('installed_at' in body) {
-    if (!isDateStr(body.installed_at)) return badRequest('installed_at must be YYYY-MM-DD')
-    patch.installed_at = body.installed_at
+    if (!isInstantStr(body.installed_at)) return badRequest(`installed_at ${INSTANT_MSG}`)
+    patch.installed_at = toInstant(body.installed_at)
   }
   if (Object.keys(patch).length === 0) return badRequest('nothing to update')
 

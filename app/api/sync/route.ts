@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase-server'
 import { IntervalsClient } from '@/lib/intervals/client'
 import { importUnplannedRides } from '@/lib/intervals/import-rides'
+import { backfillRideStartTimes } from '@/lib/intervals/start-times'
 import { matchWorkoutsToActivities, excludeClaimedActivities } from '@/lib/sync/match-workouts'
 import { resolveFallbackFtpForWorkout } from '@/lib/ftp/resolve-ftp'
 import { backfillActivityMetrics } from '@/lib/intervals/enrich'
@@ -112,7 +113,7 @@ export async function POST(req: Request) {
 
   const { data: profile } = await supabase
     .from('user_profile')
-    .select('intervals_icu_athlete_id, intervals_icu_api_key, current_ftp, weight_kg, goals, min_sessions_per_week, garmin_email, garmin_password')
+    .select('intervals_icu_athlete_id, intervals_icu_api_key, current_ftp, weight_kg, goals, min_sessions_per_week, garmin_email, garmin_password, timezone')
     .maybeSingle()
 
   if (!profile?.intervals_icu_athlete_id || !profile?.intervals_icu_api_key) {
@@ -183,6 +184,14 @@ export async function POST(req: Request) {
 
     // Create workout rows for unplanned rides not already in the DB
     await importUnplannedRides(supabase, user.id, syncData.activities)
+
+    // Resolve each ride's real start instant. Gear usage periods are measured against it, so
+    // this must run before bike assignment and the due-reminder check below. Non-fatal.
+    try {
+      await backfillRideStartTimes(supabase, client, user.id, (profile.timezone as string | null) ?? 'Europe/London', syncData.activities)
+    } catch (err) {
+      console.error('[sync] ride start-time backfill failed:', err)
+    }
 
     // Self-healing: enrich completed rides (incl. those just imported/matched) with
     // power/terrain/interval detail. Capped per run; newest first. Non-fatal.

@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { getAuthed, unauthorized, badRequest, notFound, serverError, readJson } from '@/lib/gear/route-helpers'
-import { isDateStr, todayStr } from '@/lib/gear/validate'
+import { isInstantStr, toInstant, INSTANT_MSG, FUTURE_TOLERANCE_MS } from '@/lib/gear/validate'
 
 type Ctx = { params: Promise<{ id: string }> }
 
@@ -17,13 +17,13 @@ export async function POST(req: Request, { params }: Ctx) {
   if (trigger.kind === 'lifetime') return badRequest('Replace the component instead of marking a lifetime trigger done')
 
   const body = (await readJson(req)) ?? {}
-  if (body.date !== undefined && !isDateStr(body.date)) return badRequest('date must be YYYY-MM-DD')
-  const date = (body.date as string | undefined) ?? todayStr()
-  if (date > todayStr()) return badRequest('date cannot be in the future')
+  if (body.date !== undefined && !isInstantStr(body.date)) return badRequest(`date ${INSTANT_MSG}`)
+  const doneAt = body.date ? toInstant(body.date as string) : new Date().toISOString()
+  if (Date.parse(doneAt) > Date.now() + FUTURE_TOLERANCE_MS) return badRequest('date cannot be in the future')
 
   const { data, error } = await supabase
     .from('component_triggers')
-    .update({ last_done_at: date, heads_up_notified_at: null, due_notified_at: null })
+    .update({ last_done_at: doneAt, heads_up_notified_at: null, due_notified_at: null })
     .eq('id', id).eq('user_id', user.id).select().single()
   if (error) return serverError(error.message)
   return NextResponse.json({ trigger: data })

@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Bike, BikeComponent, ComponentTrigger } from '@/types'
 import type { UsageRide } from '@/lib/gear/usage'
+import { startOfLocalDay } from '@/lib/time/instants'
 
 export interface GearState {
   bikes: Bike[]
@@ -22,11 +23,16 @@ export async function loadGearState(supabase: SupabaseClient, userId: string): P
     if (r.error) throw new Error(`Failed to load gear: ${r.error.message}`)
   }
 
+  // Needed only for the rare ride with no resolved start time yet (see backfillRideStartTimes):
+  // it is placed at the start of its local day rather than dropped.
+  const { data: tzRow } = await supabase.from('user_profile').select('timezone').eq('user_id', userId).maybeSingle()
+  const timeZone = (tzRow?.timezone as string | null | undefined) ?? 'Europe/London'
+
   const rides: UsageRide[] = []
   for (let from = 0; ; from += PAGE) {
     const { data, error } = await supabase
       .from('workouts')
-      .select('date, bike_id, duration_minutes, actual_duration_minutes, activity_metrics')
+      .select('date, started_at, bike_id, duration_minutes, actual_duration_minutes, activity_metrics')
       .eq('user_id', userId)
       .eq('status', 'completed')
       .not('bike_id', 'is', null)
@@ -34,8 +40,9 @@ export async function loadGearState(supabase: SupabaseClient, userId: string): P
       .range(from, from + PAGE - 1)
     if (error) throw new Error(`Failed to load rides: ${error.message}`)
     for (const w of data ?? []) {
+      const startedAt = w.started_at ? Date.parse(w.started_at as string) : NaN
       rides.push({
-        date: w.date as string,
+        at: Number.isFinite(startedAt) ? startedAt : (startOfLocalDay(w.date as string, timeZone)?.getTime() ?? Date.parse(w.date as string)),
         bike_id: w.bike_id as string,
         distance_m: (w.activity_metrics as { distance_m?: number | null } | null)?.distance_m ?? null,
         minutes: (w.actual_duration_minutes ?? w.duration_minutes) as number,

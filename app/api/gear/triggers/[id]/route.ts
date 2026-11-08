@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { getAuthed, unauthorized, badRequest, notFound, serverError, readJson } from '@/lib/gear/route-helpers'
-import { METRICS, cleanName, isDateStr, isInterval } from '@/lib/gear/validate'
+import { METRICS, cleanName, isInstantStr, isInterval, toInstant, INSTANT_MSG } from '@/lib/gear/validate'
 import type { ComponentTrigger, TriggerMetric } from '@/types'
 
 type Ctx = { params: Promise<{ id: string }> }
@@ -37,8 +37,8 @@ export async function PATCH(req: Request, { params }: Ctx) {
   }
   if ('last_done_at' in body) {
     if (trigger.kind === 'lifetime') return badRequest('lifetime triggers have no last_done_at')
-    if (body.last_done_at !== null && !isDateStr(body.last_done_at)) return badRequest('last_done_at must be YYYY-MM-DD')
-    patch.last_done_at = body.last_done_at
+    if (body.last_done_at !== null && !isInstantStr(body.last_done_at)) return badRequest(`last_done_at ${INSTANT_MSG}`)
+    patch.last_done_at = body.last_done_at === null ? null : toInstant(body.last_done_at as string)
     rearm = true
   }
   if (Object.keys(patch).length === 0) return badRequest('nothing to update')

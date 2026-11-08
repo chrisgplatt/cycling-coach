@@ -25,7 +25,7 @@ describe('POST /api/gear/components', () => {
     const db = makeDb({ bikes: [bike()] })
     use(db)
     const res = await POST(req({
-      bike_id: 'b1', name: 'KMC chain', category: 'chain', installed_at: '2026-03-01',
+      bike_id: 'b1', name: 'KMC chain', category: 'chain', installed_at: '2026-03-01T09:30:00Z',
       triggers: [
         { label: 'Re-wax', kind: 'recurring', metric: 'km', interval_value: 300 },
         { label: 'Replace chain', kind: 'lifetime', metric: 'km', interval_value: 4000 },
@@ -33,6 +33,7 @@ describe('POST /api/gear/components', () => {
     }))
     expect(res.status).toBe(200)
     expect(db.tables.bike_components).toHaveLength(1)
+    expect(db.tables.bike_components[0].installed_at).toBe('2026-03-01T09:30:00.000Z')
     expect(db.tables.component_triggers.map(t => t.label)).toEqual(['Re-wax', 'Replace chain'])
     expect(db.tables.component_triggers.every(t => t.user_id === 'u1' && t.component_id === db.tables.bike_components[0].id)).toBe(true)
   })
@@ -54,9 +55,11 @@ describe('PATCH/DELETE /api/gear/components/[id]', () => {
   it('edits name, category and installed_at; validates', async () => {
     const db = makeDb({ bike_components: [comp()] })
     use(db)
-    expect((await PATCH(req({ name: 'New chain', installed_at: '2026-04-01' }, 'PATCH'), ctx('c1'))).status).toBe(200)
-    expect(db.tables.bike_components[0]).toMatchObject({ name: 'New chain', installed_at: '2026-04-01' })
+    expect((await PATCH(req({ name: 'New chain', installed_at: '2026-04-01T18:15:00Z' }, 'PATCH'), ctx('c1'))).status).toBe(200)
+    expect(db.tables.bike_components[0]).toMatchObject({ name: 'New chain', installed_at: '2026-04-01T18:15:00.000Z' })
     expect((await PATCH(req({ installed_at: 'yesterday' }, 'PATCH'), ctx('c1'))).status).toBe(400)
+    // a bare date has no time of day, which is exactly the ambiguity being avoided
+    expect((await PATCH(req({ installed_at: '2026-04-01' }, 'PATCH'), ctx('c1'))).status).toBe(400)
   })
   it('deletes only the owner’s component', async () => {
     const db = makeDb({ bike_components: [comp(), comp({ id: 'c2', user_id: 'other' })] })
@@ -75,11 +78,12 @@ describe('POST /api/gear/components/[id]/replace', () => {
       component_triggers: [trig(), trig({ id: 't2', label: 'Replace chain', kind: 'lifetime', interval_value: 4000, last_done_at: null })],
     })
     use(db)
-    const res = await REPLACE(req({ installed_at: '2026-05-01' }), ctx('c1'))
+    const res = await REPLACE(req({ installed_at: '2026-05-01T18:00:00+01:00' }), ctx('c1'))
     expect(res.status).toBe(200)
     const [oldC, newC] = db.tables.bike_components
-    expect(oldC.retired_at).toBe('2026-05-01')
-    expect(newC).toMatchObject({ bike_id: 'b1', name: 'Chain', installed_at: '2026-05-01', retired_at: null })
+    // the old one is retired at the same instant the new one is fitted, normalised to UTC
+    expect(oldC.retired_at).toBe('2026-05-01T17:00:00.000Z')
+    expect(newC).toMatchObject({ bike_id: 'b1', name: 'Chain', installed_at: '2026-05-01T17:00:00.000Z', retired_at: null })
     const copies = db.tables.component_triggers.filter(t => t.component_id === newC.id)
     expect(copies.map(t => [t.label, t.kind, t.interval_value])).toEqual([['Re-wax', 'recurring', 300], ['Replace chain', 'lifetime', 4000]])
     expect(copies.every(t => t.last_done_at == null && t.heads_up_notified_at == null && t.due_notified_at == null)).toBe(true)
@@ -91,6 +95,6 @@ describe('POST /api/gear/components/[id]/replace', () => {
     const db = makeDb({ bikes: [bike()], bike_components: [comp({ retired_at: '2026-03-01' }), comp({ id: 'c2' })] })
     use(db)
     expect((await REPLACE(req({}), ctx('c1'))).status).toBe(400)
-    expect((await REPLACE(req({ installed_at: '2025-12-01' }), ctx('c2'))).status).toBe(400)
+    expect((await REPLACE(req({ installed_at: '2025-12-01T00:00:00Z' }), ctx('c2'))).status).toBe(400)
   })
 })

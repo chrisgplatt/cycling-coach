@@ -3,7 +3,7 @@ import type { BikeComponent, ComponentTrigger } from '@/types'
 export const DUE_SOON_FRACTION = 0.8
 
 export interface UsageRide {
-  date: string            // YYYY-MM-DD
+  at: number              // real instant the ride started (epoch ms) — see loadGearState
   bike_id: string | null
   distance_m: number | null
   minutes: number
@@ -12,13 +12,18 @@ export interface Usage { km: number; hours: number }
 export type TriggerStatus = 'ok' | 'due_soon' | 'overdue'
 export interface TriggerProgress { used: number; interval: number; fraction: number; status: TriggerStatus }
 
+// A period is the half-open interval [from, to) of real instants: a ride belongs to it only
+// if it started at or after `from` and before `to`. Comparing instants (not calendar dates)
+// is what keeps a morning ride out of a period that began that evening, and lets a retired
+// component and its replacement share one boundary without double-counting a ride.
 function sum(rides: UsageRide[], bikeId: string, from: string | null, to: string | null): Usage {
+  const fromMs = from ? Date.parse(from) : -Infinity
+  const toMs = to ? Date.parse(to) : Infinity
   let metres = 0
   let minutes = 0
   for (const r of rides) {
     if (r.bike_id !== bikeId) continue
-    if (from && r.date < from) continue
-    if (to && r.date > to) continue
+    if (r.at < fromMs || r.at >= toMs) continue
     metres += r.distance_m ?? 0
     minutes += r.minutes
   }

@@ -139,6 +139,7 @@ export interface Workout {
   name: string | null  // deterministic session name (e.g. "Sa Batalla - 75"); null for un-named/imported workouts
   steps: WorkoutStep[] | null
   activity_metrics: ActivityMetrics | null  // enriched ride detail captured at sync; null until backfilled
+  started_at?: string | null  // real instant the ride started (timestamptz); null until resolved from intervals.icu
   coaching_notes: CoachingNotes | null
   created_at: string
 }
@@ -290,6 +291,7 @@ export interface CoachConversationMemory {
 export interface ICUActivity {
   id: string
   start_date_local: string
+  start_date_utc?: string | null  // real UTC start when intervals.icu supplies one (ISO with zone designator)
   type: string
   moving_time: number
   name: string
@@ -852,8 +854,8 @@ export interface BikeComponent {
   bike_id: string
   name: string
   category: ComponentCategory
-  installed_at: string   // YYYY-MM-DD
-  retired_at: string | null
+  installed_at: string   // instant (timestamptz, ISO) the component was fitted
+  retired_at: string | null  // instant it was retired/replaced; the period is [installed_at, retired_at)
 }
 
 export interface ComponentTrigger {
@@ -864,7 +866,7 @@ export interface ComponentTrigger {
   kind: TriggerKind
   metric: TriggerMetric
   interval_value: number
-  last_done_at: string | null
+  last_done_at: string | null  // instant (timestamptz, ISO) the reminder was last done; the count restarts from here
   heads_up_notified_at: string | null
   due_notified_at: string | null
 }

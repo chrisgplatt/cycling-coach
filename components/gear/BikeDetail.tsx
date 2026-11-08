@@ -2,7 +2,7 @@
 import { useState } from 'react'
 import type { BikeView, ComponentView, TriggerView } from '@/lib/gear/view'
 import { gearFetch } from '@/lib/gear/client'
-import { fmtNum } from '@/lib/gear/format'
+import { fmtNum, fmtWhen } from '@/lib/gear/format'
 import { COMPONENT_CATEGORIES } from '@/lib/gear/presets'
 import { errMsg, secondaryBtn } from '@/components/gear/fields'
 import { BikeBadges } from '@/components/gear/BikeCard'
@@ -105,7 +105,7 @@ export default function BikeDetail({ bike, onBack, reload }: Props) {
           <div>
             <p className="text-base font-semibold text-slate-900">{c.name}</p>
             <p className="text-xs text-slate-500 tabular-nums">
-              {categoryLabel(c.category)} · {fmtNum(c.usage.km)} km · {fmtNum(c.usage.hours)} h since {c.installed_at}
+              {categoryLabel(c.category)} · {fmtNum(c.usage.km)} km · {fmtNum(c.usage.hours)} h since {fmtWhen(c.installed_at)}
             </p>
           </div>
 
@@ -149,7 +149,7 @@ export default function BikeDetail({ bike, onBack, reload }: Props) {
             {retired.map(c => (
               <li key={c.id} className="text-sm text-slate-600">
                 <span className="font-medium">{c.name}</span>
-                <span className="block text-xs text-slate-400 tabular-nums">{c.installed_at} → {c.retired_at} · {fmtNum(c.usage.km)} km · {fmtNum(c.usage.hours)} h</span>
+                <span className="block text-xs text-slate-400 tabular-nums">{fmtWhen(c.installed_at)} → {c.retired_at ? fmtWhen(c.retired_at) : ''} · {fmtNum(c.usage.km)} km · {fmtNum(c.usage.hours)} h</span>
               </li>
             ))}
           </ul>
