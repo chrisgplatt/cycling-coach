@@ -640,7 +640,7 @@ export default function DashboardPage() {
       <div className="flex items-start justify-between">
         <div>
           <h1 className="text-2xl font-extrabold tracking-tight text-gray-900">
-            {firstName ? `Hi, ${firstName} 👋` : 'This Week'}
+            {firstName ? `Hi, ${firstName} 🚴` : 'This Week'}
           </h1>
           <div className="flex items-center gap-2 mt-1.5 flex-wrap">
             {planName && <span className="text-sm text-gray-500">{planName}</span>}
