@@ -36,12 +36,17 @@ export async function GET(
     // latlng channel is latitude-only). latlngs is index-aligned with the streams.
     const [streams, map] = await Promise.all([
       client.getActivityStreams(activityId),
-      client.getActivityMap(activityId).catch(() => ({ latlngs: null })),
+      client.getActivityMap(activityId).catch((e: unknown) => ({ latlngs: null, error: e instanceof Error ? e.message : String(e) })),
     ])
+    let gpsDebug: string | undefined
     if (map.latlngs && map.latlngs.length === streams.time.length) {
       streams.latlng = map.latlngs
+    } else {
+      // TEMPORARY diagnostic — shown in the "No GPS recorded" box.
+      const err = 'error' in map ? (map as { error?: string }).error : undefined
+      gpsDebug = `map points: ${map.latlngs?.length ?? 'none'}, time points: ${streams.time.length}, stream latlng: ${streams.latlng ? streams.latlng.length : 'none'}${err ? `, map error: ${err}` : ''}`
     }
-    return NextResponse.json({ streams: downsampleStreams(streams, 600) })
+    return NextResponse.json({ streams: { ...downsampleStreams(streams, 600), gpsDebug } })
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Unknown error'
     return NextResponse.json({ error: message }, { status: 502 })

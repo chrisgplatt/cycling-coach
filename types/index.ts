@@ -632,6 +632,7 @@ export interface RideStreams {
   altitude: number[] | null
   cadence: number[] | null
   velocity: number[] | null            // m/s
+  gpsDebug?: string                    // TEMPORARY diagnostic: why latlng is null
 }
 
 export interface WorkoutStep {
