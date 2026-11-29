@@ -29,6 +29,23 @@ export function normaliseStreams(raw: Array<{ type: string; data: unknown[] }>):
   }
 }
 
+// intervals.icu's /map latlngs contain null entries where GPS dropped out. A null
+// makes Leaflet throw mid-setup, so the route and markers never draw. Dropping the
+// bad points would misalign the array with the other streams (cursor, highlight
+// markers), so replace each with the nearest valid point instead — previous one
+// for a gap, next one for a leading gap. Null when there is no valid point at all.
+export function fillGpsGaps(raw: unknown[]): [number, number][] | null {
+  const valid = (p: unknown): p is [number, number] =>
+    Array.isArray(p) && p.length >= 2 && Number.isFinite(p[0]) && Number.isFinite(p[1])
+  const firstValid = raw.find(valid)
+  if (!firstValid) return null
+  let last: [number, number] = firstValid
+  return raw.map(p => {
+    if (valid(p)) last = p
+    return last
+  })
+}
+
 // Even-stride downsample for the browser payload. Keeps every channel index-aligned.
 export function downsampleStreams(s: RideStreams, maxPoints: number): RideStreams {
   const n = s.time.length

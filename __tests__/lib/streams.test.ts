@@ -1,5 +1,5 @@
 /** @jest-environment node */
-import { normaliseStreams, downsampleStreams, downsamplePoints } from '@/lib/intervals/streams'
+import { normaliseStreams, downsampleStreams, downsamplePoints, fillGpsGaps } from '@/lib/intervals/streams'
 
 describe('normaliseStreams', () => {
   it('maps channels by type and reads latlng pairs', () => {
@@ -73,5 +73,28 @@ describe('downsamplePoints', () => {
     const points: [number, number][] = [[1, 1], [2, 2], [3, 3], [4, 4], [5, 5]]
     // stride = ceil(5/3) = 2 → keeps indices 0,2,4
     expect(downsamplePoints(points, 3)).toEqual([[1, 1], [3, 3], [5, 5]])
+  })
+})
+
+describe('fillGpsGaps', () => {
+  it('returns genuine pairs unchanged', () => {
+    expect(fillGpsGaps([[1, 2], [3, 4]])).toEqual([[1, 2], [3, 4]])
+  })
+
+  it('carries the previous point over a null dropout, keeping the length', () => {
+    expect(fillGpsGaps([[1, 2], null, [3, 4]])).toEqual([[1, 2], [1, 2], [3, 4]])
+  })
+
+  it('treats non-finite or malformed entries as dropouts', () => {
+    expect(fillGpsGaps([[1, 2], [NaN, 4], [5], undefined, [3, 4]])).toEqual([[1, 2], [1, 2], [1, 2], [1, 2], [3, 4]])
+  })
+
+  it('back-fills leading dropouts from the first valid point', () => {
+    expect(fillGpsGaps([null, null, [1, 2]])).toEqual([[1, 2], [1, 2], [1, 2]])
+  })
+
+  it('returns null when there is no valid point at all', () => {
+    expect(fillGpsGaps([null, undefined])).toBeNull()
+    expect(fillGpsGaps([])).toBeNull()
   })
 })

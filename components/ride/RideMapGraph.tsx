@@ -142,10 +142,7 @@ export default function RideMapGraph({ streams, highlights = [], fit = false }: 
           />
         ) : (
           <div className="absolute inset-0 flex items-center justify-center text-sm text-slate-400">
-            <div className="text-center px-4">
-              No GPS recorded for this ride
-              {streams.gpsDebug && <div className="mt-2 text-xs text-slate-500 break-words">{streams.gpsDebug}</div>}
-            </div>
+            No GPS recorded for this ride
           </div>
         )}
       </div>

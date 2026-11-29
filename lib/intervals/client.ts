@@ -1,5 +1,5 @@
 import type { ICUActivity, ICUWellness, ICUSyncData, WorkoutStep, ICUEvent, ICUPowerCurvePoint, ActivityInterval, RideStreams } from '@/types'
-import { normaliseStreams } from './streams'
+import { normaliseStreams, fillGpsGaps } from './streams'
 
 const BASE = 'https://intervals.icu/api/v1'
 
@@ -321,9 +321,7 @@ export class IntervalsClient {
   async getActivityMap(activityId: string): Promise<{ latlngs: [number, number][] | null }> {
     const data = await this.request<{ latlngs?: unknown }>(`/activity/${activityId}/map`)
     const ll = data?.latlngs
-    const latlngs = Array.isArray(ll) && ll.length && Array.isArray(ll[0])
-      ? (ll as [number, number][])
-      : null
+    const latlngs = Array.isArray(ll) && ll.length ? fillGpsGaps(ll) : null
     return { latlngs }
   }
 

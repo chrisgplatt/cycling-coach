@@ -42,18 +42,13 @@ export async function GET(
     // [] so a lap-detection hiccup never breaks the graph.
     const [streams, map, intervals] = await Promise.all([
       client.getActivityStreams(workout.icu_activity_id),
-      client.getActivityMap(workout.icu_activity_id).catch((e: unknown) => ({ latlngs: null, error: e instanceof Error ? e.message : String(e) })),
+      client.getActivityMap(workout.icu_activity_id).catch(() => ({ latlngs: null })),
       client.getActivityIntervals(workout.icu_activity_id).catch(() => []),
     ])
-    let gpsDebug: string | undefined
     if (map.latlngs && map.latlngs.length === streams.time.length) {
       streams.latlng = map.latlngs
-    } else {
-      // TEMPORARY diagnostic — shown in the "No GPS recorded" box.
-      const err = 'error' in map ? (map as { error?: string }).error : undefined
-      gpsDebug = `map points: ${map.latlngs?.length ?? 'none'}, time points: ${streams.time.length}, stream latlng: ${streams.latlng ? streams.latlng.length : 'none'}${err ? `, map error: ${err}` : ''}`
     }
-    return NextResponse.json({ streams: { ...downsampleStreams(streams, 600), gpsDebug }, intervals })
+    return NextResponse.json({ streams: downsampleStreams(streams, 600), intervals })
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Unknown error'
     return NextResponse.json({ error: message }, { status: 502 })

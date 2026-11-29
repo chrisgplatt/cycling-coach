@@ -36,17 +36,6 @@ export default function RouteMap({ latlng, cursorIndex, highlightMarkers = [], o
   const highlightMarkerRefs = useRef(new Map<number, CircleMarker>())
   const segmentLineRef = useRef<Polyline | null>(null)
   const [isFocused, setIsFocused] = useState(false)
-  // TEMPORARY diagnostic: why the route isn't drawn.
-  const [initError, setInitError] = useState<string | null>(null)
-  const debug = (() => {
-    const bad = latlng.filter(p => !Array.isArray(p) || !Number.isFinite(p[0]) || !Number.isFinite(p[1]))
-    const ok = latlng.filter(p => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1]))
-    const lats = ok.map(p => p[0]); const lngs = ok.map(p => p[1])
-    const r = (n: number) => n.toFixed(4)
-    return `pts ${latlng.length}, invalid ${bad.length}, first ${JSON.stringify(latlng[0])}, ` +
-      (ok.length ? `lat ${r(Math.min(...lats))}..${r(Math.max(...lats))}, lng ${r(Math.min(...lngs))}..${r(Math.max(...lngs))}` : 'no valid pts') +
-      (initError ? `, ERR ${initError}` : '')
-  })()
   // Track the latest cursor so the marker starts at the right place even if the
   // user scrubbed during the async Leaflet load (the init effect only deps on latlng).
   const cursorRef = useRef(cursorIndex)
@@ -62,7 +51,6 @@ export default function RouteMap({ latlng, cursorIndex, highlightMarkers = [], o
     let timer: ReturnType<typeof setTimeout> | null = null
     const highlightMarkerInstances: CircleMarker[] = []
     setIsFocused(false)
-    setInitError(null)
     import('leaflet').then(L => {
       if (cancelled || !elRef.current || mapRef.current || latlng.length === 0) return
       const map = L.map(elRef.current, { zoomControl: false })
@@ -101,7 +89,7 @@ export default function RouteMap({ latlng, cursorIndex, highlightMarkers = [], o
         ro = new ResizeObserver(() => { mapRef.current?.invalidateSize() })
         ro.observe(elRef.current)
       }
-    }).catch((e: unknown) => { if (!cancelled) setInitError(e instanceof Error ? e.message : String(e)) })
+    })
     return () => {
       cancelled = true
       if (timer) clearTimeout(timer)
@@ -182,7 +170,6 @@ export default function RouteMap({ latlng, cursorIndex, highlightMarkers = [], o
   return (
     <>
       <div ref={elRef} className="absolute inset-0" />
-      <div className="absolute bottom-6 left-1 right-1 z-[1000] text-[10px] leading-tight bg-white/90 text-slate-700 p-1 rounded break-words pointer-events-none">{debug}</div>
       {isFocused && (
         <button
           onClick={handleFitRoute}
